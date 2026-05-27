@@ -98,6 +98,29 @@ function SwitchRow({ label, checked, onChange }: { label: string; checked: boole
   )
 }
 
+// ── Password Input with show/hide ──────────────────────────────────────────
+
+function PasswordInput({ value, onChange, placeholder, className }: {
+  value: string; onChange: (v: string) => void; placeholder?: string; className?: string
+}) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="key-input-wrap">
+      <input
+        type={visible ? 'text' : 'password'}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        autoComplete="off"
+        className={(className || '') + (value ? ' filled' : '')}
+      />
+      <button className="btn-eye" onClick={() => setVisible(v => !v)} title={visible ? '隐藏' : '显示'}>
+        {visible ? '🙈' : '👁'}
+      </button>
+    </div>
+  )
+}
+
 // ── API Key Manager ────────────────────────────────────────────────────────
 
 function ApiKeyManager({ keys, onChange }: {
@@ -319,6 +342,37 @@ function ConfigSection({ token }: { token: string }) {
   const [applyMsg, setApplyMsg] = useState<string | null>(null)
   const envRef = useRef<HTMLDivElement>(null)
 
+  // Load current config from backend on mount
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const r = await fetch('/admin/config', {
+          headers: { authorization: `Bearer ${token}` },
+        })
+        if (!r.ok) return
+        const cfg = await r.json()
+        if (cancelled) return
+        setForm(f => ({
+          ...f,
+          dsKey: cfg.deepseek_api_key || '',
+          dsUrl: cfg.deepseek_base_url || DEFAULTS.dsUrl,
+          dsModels: cfg.deepseek_models || DEFAULTS.dsModels,
+          masterKeys: cfg.master_api_keys?.length ? cfg.master_api_keys : f.masterKeys,
+          visUrl: cfg.vision_base_url || DEFAULTS.visUrl,
+          visKey: cfg.vision_api_key || '',
+          visModel: cfg.vision_model || DEFAULTS.visModel,
+          visMaxImages: cfg.vision_max_images || DEFAULTS.visMaxImages,
+          searchProvider: cfg.web_search_provider || DEFAULTS.searchProvider,
+          searchKey: cfg.tavily_api_key || cfg.brave_api_key || '',
+          port: cfg.port || DEFAULTS.port,
+          logLevel: cfg.log_level || DEFAULTS.logLevel,
+        }))
+      } catch { /* server might not have the new endpoint yet */ }
+    })()
+    return () => { cancelled = true }
+  }, [token])
+
   const set = <K extends keyof FormState>(key: K, val: FormState[K]) =>
     setForm(f => ({ ...f, [key]: val }))
 
@@ -385,13 +439,10 @@ function ConfigSection({ token }: { token: string }) {
           <div className="form-group-title">DeepSeek 上游配置</div>
           <div className="form-grid">
             <Field label="DEEPSEEK_API_KEY" hint="必填，你的 DeepSeek API Key">
-              <input
-                type="password"
+              <PasswordInput
                 value={form.dsKey}
-                onChange={e => set('dsKey', e.target.value)}
+                onChange={v => set('dsKey', v)}
                 placeholder="sk-…"
-                className={filledClass(form.dsKey)}
-                autoComplete="off"
               />
             </Field>
             <Field label="DEEPSEEK_BASE_URL" hint="不使用镜像站则保持默认">
@@ -456,13 +507,10 @@ function ConfigSection({ token }: { token: string }) {
               />
             </Field>
             <Field label="VISION_API_KEY">
-              <input
-                type="password"
+              <PasswordInput
                 value={form.visKey}
-                onChange={e => set('visKey', e.target.value)}
+                onChange={v => set('visKey', v)}
                 placeholder="sk-…"
-                className={filledClass(form.visKey)}
-                autoComplete="off"
               />
             </Field>
             <Field label="VISION_MODEL" hint="例如：gpt-4o-mini、qwen-vl-max、glm-4v">
@@ -500,13 +548,10 @@ function ConfigSection({ token }: { token: string }) {
               options={PROVIDER_OPTIONS}
             />
             <Field label={form.searchProvider === 'tavily' ? 'TAVILY_API_KEY' : 'BRAVE_API_KEY'}>
-              <input
-                type="password"
+              <PasswordInput
                 value={form.searchKey}
-                onChange={e => set('searchKey', e.target.value)}
+                onChange={v => set('searchKey', v)}
                 placeholder={form.searchProvider === 'tavily' ? 'tvly-…' : 'BSA-…'}
-                className={filledClass(form.searchKey)}
-                autoComplete="off"
               />
             </Field>
           </div>

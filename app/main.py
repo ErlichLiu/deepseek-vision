@@ -68,6 +68,7 @@ ALLOWED_ROUTES: set[tuple[str, str]] = {
 # Routes that require a valid admin token
 _ADMIN_ROUTES: set[tuple[str, str]] = {
     ("GET", "/status"),
+    ("GET", "/admin/config"),
     ("POST", "/admin/apply"),
 }
 
@@ -314,6 +315,27 @@ async def status():
             "provider": settings.web_search_provider,
         },
         "web_fetch": {"enabled": True},
+    }
+
+
+@app.get("/admin/config")
+async def admin_config():
+    """Return current settings. Auth enforced by middleware."""
+    return {
+        "deepseek_api_key": settings.deepseek_api_key or "",
+        "deepseek_base_url": settings.deepseek_base_url,
+        "deepseek_models": settings.deepseek_models,
+        "master_api_keys": settings.master_api_keys,
+        "vision_base_url": settings.vision_base_url,
+        "vision_api_key": settings.vision_api_key or "",
+        "vision_model": settings.vision_model,
+        "vision_max_images": str(settings.vision_max_images),
+        "web_search_provider": settings.web_search_provider,
+        "tavily_api_key": settings.tavily_api_key or "",
+        "brave_api_key": settings.brave_api_key or "",
+        "port": str(settings.port),
+        "log_level": settings.log_level,
+        "admin_password_set": bool(settings.admin_password and settings.admin_password != "123456"),
     }
 
 
